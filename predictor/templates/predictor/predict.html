@@ -1,0 +1,90 @@
+{% extends 'predictor/base.html' %}
+{% block title %}Predict Personality{% endblock %}
+
+{% block content %}
+<div class="container-lg py-5">
+
+  <!-- Page Header -->
+  <div class="text-center mb-5">
+    <h1 class="fw-bold text-white mb-2">🔮 Personality Predictor</h1>
+    <p class="text-muted fs-6 mb-3">
+      Rate yourself on each trait from <strong class="text-white">0&nbsp;(Low)</strong>
+      to <strong class="text-white">10&nbsp;(High)</strong>.
+      Our AI will classify you using 6 Machine Learning algorithms.
+    </p>
+    <div class="d-flex flex-wrap justify-content-center gap-2">
+      <span class="type-pill type-intro"><i class="bi bi-book me-1"></i>Introvert</span>
+      <span class="type-pill type-extro"><i class="bi bi-people me-1"></i>Extrovert</span>
+      <span class="type-pill type-ambi"><i class="bi bi-yin-yang me-1"></i>Ambivert</span>
+    </div>
+  </div>
+
+  <!-- Prediction Form -->
+  <form method="POST" action="{% url 'result' %}" id="predictForm">
+    {% csrf_token %}
+
+    <!-- Section label -->
+    <p class="section-label mb-3">
+      <i class="bi bi-sliders me-2 text-accent"></i>
+      Rate Your Personality Traits — 29 Questions
+    </p>
+
+    <!-- Trait Cards Grid -->
+    <div class="row g-3 mb-4">
+      {% for field in fields %}
+      <div class="col-12 col-sm-6 col-lg-4">
+        <div class="trait-card h-100">
+          <div class="d-flex align-items-start gap-2 mb-3">
+            <span class="trait-emoji">{{ field.emoji }}</span>
+            <div>
+              <div class="trait-name">{{ field.label }}</div>
+              <div class="trait-hint">{{ field.desc }}</div>
+            </div>
+          </div>
+          <div class="d-flex align-items-center gap-2">
+            <span class="range-lim">0</span>
+            <input
+              type="range"
+              class="form-range ai-range flex-grow-1"
+              name="{{ field.key }}"
+              id="range_{{ field.key }}"
+              min="0" max="10" step="0.1" value="5"
+              oninput="syncSlider(this)"
+            />
+            <span class="range-lim">10</span>
+            <span class="range-val" id="val_{{ field.key }}">5.0</span>
+          </div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+
+    <!-- Submit Button -->
+    <div class="text-center py-3">
+      <p class="text-muted small mb-3">
+        <i class="bi bi-cpu me-1"></i>
+        6 ML models (Logistic Regression, Decision Tree, Random Forest, SVM, KNN, Naive Bayes)
+        will analyze your responses simultaneously.
+      </p>
+      <button type="submit" class="btn btn-predict px-5 py-3">
+        <i class="bi bi-magic me-2"></i>Predict My Personality
+      </button>
+    </div>
+  </form>
+
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function syncSlider(input) {
+  const val = parseFloat(input.value);
+  document.getElementById('val_' + input.name).textContent = val.toFixed(1);
+  const pct = (val / 10) * 100;
+  input.style.background =
+    `linear-gradient(to right, #7c3aed ${pct}%, #1e2740 ${pct}%)`;
+}
+// Initialise all sliders on page load
+document.querySelectorAll('.ai-range').forEach(s => syncSlider(s));
+</script>
+{% endblock %}

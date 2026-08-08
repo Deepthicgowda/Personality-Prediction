@@ -1,0 +1,83 @@
+{% extends 'predictor/base.html' %}
+{% block title %}Prediction History{% endblock %}
+
+{% block content %}
+<div class="container-lg py-5">
+
+  <div class="text-center mb-5">
+    <h2 class="fw-bold text-white">
+      <i class="bi bi-clock-history me-2 text-accent"></i>Prediction History
+    </h2>
+    <p class="text-muted">Your last 20 personality predictions</p>
+  </div>
+
+  {% if records %}
+  <div class="result-section">
+    <!-- Desktop Table -->
+    <div class="d-none d-md-block">
+      <table class="table table-dark table-hover align-middle mb-0">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Personality Result</th>
+            <th>Best Algorithm</th>
+            <th>Best Accuracy</th>
+            <th>Date &amp; Time</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in records %}
+          <tr>
+            <td class="text-muted">{{ forloop.counter }}</td>
+            <td>
+              <span class="pred-badge pred-{{ r.result|lower }}">
+                {% if r.result == 'Introvert' %}📚{% elif r.result == 'Extrovert' %}🎉{% else %}⚖️{% endif %}
+                {{ r.result }}
+              </span>
+            </td>
+            <td class="text-muted small">{{ r.best_model }}</td>
+            <td class="fw-bold text-accent">{{ r.best_accuracy }}%</td>
+            <td class="text-muted small">{{ r.created_at|date:"d M Y, H:i" }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Mobile Cards -->
+    <div class="d-md-none p-3">
+      {% for r in records %}
+      <div class="mobile-card mb-3">
+        <div class="d-flex justify-content-between align-items-center">
+          <span class="pred-badge pred-{{ r.result|lower }}">
+            {% if r.result == 'Introvert' %}📚{% elif r.result == 'Extrovert' %}🎉{% else %}⚖️{% endif %}
+            {{ r.result }}
+          </span>
+          <span class="text-muted small">{{ r.created_at|date:"d M Y" }}</span>
+        </div>
+        <p class="text-muted small mt-2 mb-0">
+          Best: {{ r.best_model }} &bull; {{ r.best_accuracy }}%
+        </p>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  {% else %}
+  <div class="text-center py-5">
+    <i class="bi bi-inbox display-1 text-muted"></i>
+    <p class="text-muted mt-3 mb-4">No predictions yet. Take the test to get started!</p>
+    <a href="{% url 'predict' %}" class="btn btn-accent btn-lg px-4">
+      <i class="bi bi-magic me-2"></i>Start Predicting
+    </a>
+  </div>
+  {% endif %}
+
+  <div class="text-center mt-4">
+    <a href="{% url 'predict' %}" class="btn btn-outline-secondary px-4">
+      <i class="bi bi-arrow-left me-2"></i>Back to Predictor
+    </a>
+  </div>
+
+</div>
+{% endblock %}

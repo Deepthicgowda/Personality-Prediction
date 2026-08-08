@@ -1,0 +1,293 @@
+{% extends 'predictor/base.html' %}
+{% block title %}Result — {{ final }}{% endblock %}
+
+{% block content %}
+<div class="container-lg py-5">
+
+  <!-- ① HERO RESULT ─────────────────────────────────────────── -->
+  <div class="result-hero text-center mb-4">
+    <div class="result-emoji">{{ info.emoji }}</div>
+    <p class="result-sub">Based on your responses, you are an</p>
+    <h1 class="result-type {{ info.color }}">{{ final }}!</h1>
+    <p class="result-desc mx-auto">{{ info.desc }}</p>
+
+    <!-- Trait chips -->
+    <div class="d-flex flex-wrap justify-content-center gap-2 mt-4">
+      {% for t in info.traits %}
+        <span class="trait-chip chip-{{ info.color }}">{{ t }}</span>
+      {% endfor %}
+    </div>
+
+    <!-- Suggested Careers -->
+    <div class="mt-4">
+      <p class="section-label-sm mb-2">
+        <i class="bi bi-briefcase me-1"></i>Suggested Careers
+      </p>
+      <div class="d-flex flex-wrap justify-content-center gap-2">
+        {% for c in info.careers %}
+          <span class="career-chip">{{ c }}</span>
+        {% endfor %}
+      </div>
+    </div>
+
+    <!-- Model vote count -->
+    <div class="mt-4">
+      <p class="section-label-sm mb-2">
+        <i class="bi bi-bar-chart me-1"></i>How {{ total }} ML Models Voted
+      </p>
+      <div class="d-flex flex-wrap justify-content-center gap-2">
+        {% for label, count in vote.items %}
+          <span class="vote-chip vote-{{ label|lower }}">
+            {{ label }}: <strong>{{ count }}</strong> vote{{ count|pluralize }}
+          </span>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <!-- ② ACCURACY COMPARISON TABLE ───────────────────────────── -->
+  <div class="result-section mb-4">
+    <div class="result-section-header">
+      <h5 class="mb-0 fw-bold">
+        <i class="bi bi-table me-2 text-accent"></i>
+        Algorithm Comparison — Predictions &amp; Accuracy
+      </h5>
+      <span class="badge bg-accent ms-auto">Trained on 20,000 samples</span>
+    </div>
+
+    <!-- Desktop Table -->
+    <div class="d-none d-md-block">
+      <table class="table table-dark table-hover align-middle mb-0">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Algorithm</th>
+            <th>This Prediction</th>
+            <th style="width:32%">Accuracy Bar</th>
+            <th class="text-end">Accuracy %</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for m in model_results %}
+          <tr {% if m.is_best %}class="best-row"{% endif %}>
+            <td class="text-muted">{{ forloop.counter }}</td>
+            <td>
+              <span class="fw-semibold">{{ m.name }}</span>
+              {% if m.is_best %}
+                <span class="badge bg-warning text-dark ms-2 small">⭐ Best</span>
+              {% endif %}
+            </td>
+            <td>
+              <span class="pred-badge pred-{{ m.label|lower }}">{{ m.label }}</span>
+            </td>
+            <td>
+              <div class="acc-bg">
+                <div class="acc-fill fill-{{ m.label|lower }}"
+                     data-w="{{ m.accuracy }}"
+                     style="width:0%"></div>
+              </div>
+            </td>
+            <td class="text-end fw-bold text-accent">{{ m.accuracy }}%</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Mobile Cards -->
+    <div class="d-md-none p-3">
+      {% for m in model_results %}
+      <div class="mobile-card {% if m.is_best %}best-mobile-card{% endif %} mb-3">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <span class="fw-semibold text-white">
+            {{ m.name }}
+            {% if m.is_best %}<span class="badge bg-warning text-dark ms-1 small">⭐</span>{% endif %}
+          </span>
+          <span class="fw-bold text-accent">{{ m.accuracy }}%</span>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+          <span class="pred-badge pred-{{ m.label|lower }}">{{ m.label }}</span>
+          <div class="acc-bg flex-grow-1">
+            <div class="acc-fill fill-{{ m.label|lower }}"
+                 data-w="{{ m.accuracy }}" style="width:0%"></div>
+          </div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+
+    <div class="result-section-footer">
+      <i class="bi bi-trophy text-warning me-2"></i>
+      Best algorithm: <strong class="text-warning ms-1">{{ best_model }}</strong>
+      with <strong class="text-warning ms-1">{{ best_accuracy }}%</strong> accuracy
+    </div>
+  </div>
+
+  <!-- ③ CHARTS ROW ───────────────────────────────────────────── -->
+  <div class="row g-4 mb-4">
+
+    <!-- Accuracy Bar Chart -->
+    <div class="col-12 col-lg-6">
+      <div class="result-section h-100">
+        <div class="result-section-header">
+          <h5 class="mb-0 fw-bold">
+            <i class="bi bi-bar-chart-fill me-2 text-accent"></i>Accuracy Comparison
+          </h5>
+        </div>
+        <div class="p-3">
+          <canvas id="accChart" height="260"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <!-- Confusion Matrix -->
+    <div class="col-12 col-lg-6">
+      <div class="result-section h-100">
+        <div class="result-section-header">
+          <h5 class="mb-0 fw-bold">
+            <i class="bi bi-grid-3x3 me-2 text-accent"></i>Confusion Matrix
+            <span class="badge bg-secondary ms-2 small fw-normal">Best Model</span>
+          </h5>
+        </div>
+        <div class="p-3">
+          <canvas id="cmChart" height="260"></canvas>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ④ ACTION BUTTONS ───────────────────────────────────────── -->
+  <div class="text-center d-flex justify-content-center gap-3 flex-wrap">
+    <a href="{% url 'predict' %}" class="btn btn-accent btn-lg px-4">
+      <i class="bi bi-arrow-repeat me-2"></i>Take Test Again
+    </a>
+    <a href="{% url 'history' %}" class="btn btn-outline-secondary btn-lg px-4">
+      <i class="bi bi-clock-history me-2"></i>View History
+    </a>
+  </div>
+
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// ── Animate accuracy fill bars ───────────────────────────────────
+window.addEventListener('load', () => {
+  document.querySelectorAll('.acc-fill').forEach(bar => {
+    setTimeout(() => {
+      bar.style.width = bar.dataset.w + '%';
+    }, 300);
+  });
+});
+
+// ── Accuracy Bar Chart (Chart.js) ────────────────────────────────
+const accCtx = document.getElementById('accChart').getContext('2d');
+const accData = {
+  {% for m in model_results %}
+  '{{ m.name }}': {{ m.accuracy }},
+  {% endfor %}
+};
+new Chart(accCtx, {
+  type: 'bar',
+  data: {
+    labels: Object.keys(accData),
+    datasets: [{
+      label: 'Accuracy (%)',
+      data:  Object.values(accData),
+      backgroundColor: [
+        'rgba(124,58,237,0.7)','rgba(168,85,247,0.7)',
+        'rgba(99,102,241,0.7)','rgba(244,114,182,0.7)',
+        'rgba(52,211,153,0.7)','rgba(251,191,36,0.7)',
+      ],
+      borderColor: [
+        '#7c3aed','#a855f7','#6366f1','#f472b6','#34d399','#fbbf24',
+      ],
+      borderWidth: 1,
+      borderRadius: 6,
+    }]
+  },
+  options: {
+    responsive: true,
+    plugins: {
+      legend: { display: false },
+      tooltip: {
+        callbacks: { label: ctx => ` ${ctx.parsed.y}%` }
+      }
+    },
+    scales: {
+      x: { ticks: { color: '#8b949e', font: { size: 10 } }, grid: { color: '#1e2740' } },
+      y: {
+        min: 85, max: 100,
+        ticks: { color: '#8b949e', callback: v => v + '%' },
+        grid: { color: '#1e2740' }
+      }
+    }
+  }
+});
+
+// ── Confusion Matrix Heatmap (Chart.js) ─────────────────────────
+const cmLabels = {{ cm_labels|safe }};
+const cmData   = {{ cm_data|safe }};
+
+const flatData = [];
+cmData.forEach((row, i) => {
+  row.forEach((val, j) => {
+    flatData.push({ x: cmLabels[j], y: cmLabels[i], v: val });
+  });
+});
+
+const maxVal = Math.max(...cmData.flat());
+
+const cmCtx = document.getElementById('cmChart').getContext('2d');
+new Chart(cmCtx, {
+  type: 'matrix',
+  data: {
+    datasets: [{
+      label: 'Confusion Matrix',
+      data: flatData,
+      backgroundColor(ctx) {
+        const val = ctx.dataset.data[ctx.dataIndex].v;
+        const alpha = 0.1 + 0.85 * (val / maxVal);
+        return `rgba(124,58,237,${alpha})`;
+      },
+      borderColor: '#30363d',
+      borderWidth: 2,
+      width: ({ chart }) => (chart.chartArea || {}).width  / cmLabels.length - 2,
+      height:({ chart }) => (chart.chartArea || {}).height / cmLabels.length - 2,
+    }]
+  },
+  options: {
+    responsive: true,
+    plugins: {
+      legend: { display: false },
+      tooltip: {
+        callbacks: {
+          title: () => '',
+          label: ctx => {
+            const d = ctx.dataset.data[ctx.dataIndex];
+            return ` Actual: ${d.y}  Predicted: ${d.x}  Count: ${d.v}`;
+          }
+        }
+      }
+    },
+    scales: {
+      x: {
+        type: 'category', labels: cmLabels, offset: true,
+        ticks: { color: '#8b949e' },
+        grid: { display: false },
+        title: { display: true, text: 'Predicted', color: '#8b949e' }
+      },
+      y: {
+        type: 'category', labels: [...cmLabels].reverse(), offset: true,
+        ticks: { color: '#8b949e' },
+        grid: { display: false },
+        title: { display: true, text: 'Actual', color: '#8b949e' }
+      }
+    }
+  }
+});
+</script>
+<!-- Chart.js Matrix plugin (for confusion matrix) -->
+<script src="https://cdn.jsdelivr.net/npm/chartjs-chart-matrix@2.0.1/dist/chartjs-chart-matrix.min.js"></script>
+{% endblock %}
